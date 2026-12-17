@@ -29,7 +29,7 @@ jobs+=($!)
 
 let count=0
 while [ $count -lt $iterations ]; do
-	$exe $extra +timedemo2 demos/$demo $demofps -condebug /dev/stdout >> $tmpoutput 2>&1 || break
+	$exe $extra +timedemo2 demos/$demo $demofps -condebug $tmpoutput >/dev/null 2>&1 || break
 	let count=count+1
 done
 
