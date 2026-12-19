@@ -23,30 +23,30 @@ fi
 
 #items to run on first boot
 (
-	if [ ! -e /firstboot ]; then
-		echo "first boot"
+if [ ! -e /firstboot ]; then
+	echo "first boot"
+	sync
+	if ! grep noatime /etc/fstab >/dev/null 2>&1; then
+		echo "fixing fstab..."
+		sed -i 's/\(.*\)ext4[[:space:]]\+errors=remount-ro[[:space:]]\+\(.*\)/\1ext4 nobarrier,noatime,nodiratime,errors=remount-ro \2/g' /etc/fstab
 		sync
-		if ! grep noatime /etc/fstab >/dev/null 2>&1; then
-			echo "fixing fstab..."
-			sed -i 's/\(.*\)ext4[[:space:]]\+errors=remount-ro[[:space:]]\+\(.*\)/\1ext4 nobarrier,noatime,nodiratime,errors=remount-ro \2/g' /etc/fstab
-			sync
-			mount -o remount / &
+		mount -o remount / &
+	fi
+	#check if root fs is removable
+	rootdev=$(lvs -o +devices --segments --noheadings | grep --color=never 'ROOT_FS' | awk -F'[( ]' '{print $(NF-1)}' | sed 's/[0-9]*$//' | awk -F'/' '{print $NF}')
+	if [ ! -z "$rootdev" ] && [ -e "/sys/block/$rootdev" ]; then
+		removable=$(cat "/sys/block/$rootdev/removable")
+		if [ "$removable" == "0" ]; then
+			#allow grub to probe for other operating systems if our root device isn't removable
+			sed -i "s/^GRUB_DISABLE_OS_PROBER.*/GRUB_DISABLE_OS_PROBER=false/g" /etc/default/grub
+			update-grub >/dev/null 2>&1
 		fi
-		#check if root fs is removable
-		rootdev=$(lvs -o +devices --segments --noheadings | grep --color=never 'ROOT_FS' | awk -F'[( ]' '{print $(NF-1)}' | sed 's/[0-9]*$//' | awk -F'/' '{print $NF}')
-			if [ ! -z "$rootdev" ] && [ -e "/sys/block/$rootdev" ]; then
-				removable=$(cat "/sys/block/$rootdev/removable")
-				if [ "$removable" == "0" ]; then
-					#allow grub to probe for other operating systems if our root device isn't removable
-					sed -i "s/^GRUB_DISABLE_OS_PROBER.*/GRUB_DISABLE_OS_PROBER=false/g" /etc/default/grub
-					update-grub >/dev/null 2>&1
-				fi
-			else
-				echo "warning: could not determine root device from lvs output, skipping os-prober configuration"
-			fi
-			touch /firstboot
-		fi
-	) &
+	else
+		echo "warning: could not determine root device from lvs output, skipping os-prober configuration"
+	fi
+	touch /firstboot
+fi
+) &
 
 #generate default background
 if [ ! -f "/background-default.png" ] && (hash convert >/dev/null 2>&1);then
